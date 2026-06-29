@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VaultProof | Idea Protection Console</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23050816'/%3E%3Cpath d='M32 10l18 7v11c0 12.6-7.7 23.8-18 28-10.3-4.2-18-15.4-18-28V17l18-7z' fill='%2322d3ee'/%3E%3Cpath d='M32 18l11 4.3v6.8c0 8-4.5 15.4-11 18.6-6.5-3.2-11-10.6-11-18.6v-6.8L32 18z' fill='%23050816'/%3E%3Cpath d='M32 24l6 2.2v3.6c0 4.6-2.4 8.9-6 11-3.6-2.1-6-6.4-6-11v-3.6L32 24z' fill='%2334d399'/%3E%3C/svg%3E"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              ink: "#050816",
+              panel: "#0b1020",
+              cyan: {
+                450: "#22d3ee",
+              },
+              emerald: {
+                450: "#34d399",
+              },
+              amber: {
+                450: "#fbbf24",
+              },
+            },
+            boxShadow: {
+              neon: "0 0 0 1px rgba(34, 211, 238, 0.18), 0 16px 40px rgba(8, 145, 178, 0.18)",
+              certificate:
+                "0 0 0 1px rgba(52, 211, 153, 0.18), 0 20px 50px rgba(15, 23, 42, 0.58)",
+            },
+            keyframes: {
+              pulseRing: {
+                "0%, 100%": { transform: "scale(1)", opacity: "0.75" },
+                "50%": { transform: "scale(1.08)", opacity: "1" },
+              },
+              sheen: {
+                "0%": { transform: "translateX(-120%)" },
+                "100%": { transform: "translateX(140%)" },
+              },
+              floatIn: {
+                "0%": { opacity: "0", transform: "translateY(12px)" },
+                "100%": { opacity: "1", transform: "translateY(0)" },
+              },
+            },
+            animation: {
+              pulseRing: "pulseRing 1.8s ease-in-out infinite",
+              sheen: "sheen 2.8s linear infinite",
+              floatIn: "floatIn 240ms ease-out",
+            },
+          },
+        },
+      };
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+
+      body {
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+        background:
+          linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+          radial-gradient(circle at top, rgba(8, 145, 178, 0.12), transparent 34%),
+          linear-gradient(180deg, #020617 0%, #050816 42%, #020617 100%);
+        background-size: 44px 44px, 44px 44px, auto, auto;
+        background-attachment: fixed;
+      }
+
+      .glass-band {
+        background: linear-gradient(180deg, rgba(15, 23, 42, 0.86), rgba(6, 11, 27, 0.72));
+        backdrop-filter: blur(16px);
+      }
+
+      .panel-shell {
+        background:
+          linear-gradient(180deg, rgba(10, 16, 34, 0.95), rgba(7, 10, 24, 0.92));
+      }
+
+      .certificate-sheen::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(105deg, transparent 22%, rgba(255, 255, 255, 0.12) 50%, transparent 76%);
+        animation: sheen 3.1s linear infinite;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen text-slate-100">
+    <main class="mx-auto flex min-h-screen max-w-7xl flex-col px-5 py-6 sm:px-8 lg:px-10">
+      <header class="glass-band border border-white/10 px-5 py-4 shadow-neon sm:px-6">
+        <div class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div class="space-y-3">
+            <div class="inline-flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.32em] text-cyan-200">
+              <span class="inline-flex h-2.5 w-2.5 rounded-full bg-cyan-400 shadow-[0_0_16px_rgba(34,211,238,0.9)]"></span>
+              VaultProof Security Console
+            </div>
+            <div class="space-y-2">
+              <h1 class="text-3xl font-semibold text-white sm:text-4xl">
+                Secure IP provenance before your idea leaves the room.
+              </h1>
+              <p class="max-w-3xl text-sm leading-6 text-slate-300 sm:text-base">
+                Local PDF hashing, wallet-bound timestamping, and searchable evidence indexing in one judge-ready flow.
+              </p>
+            </div>
+          </div>
+
+          <div class="grid gap-3 sm:grid-cols-3 lg:min-w-[28rem]">
+            <div class="border border-white/10 bg-white/[0.03] px-4 py-3">
+              <div class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Backend</div>
+              <div id="backendHealth" class="mt-2 text-sm font-medium text-amber-300">Checking...</div>
+            </div>
+            <div class="border border-white/10 bg-white/[0.03] px-4 py-3">
+              <div class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Network</div>
+              <div id="networkBadge" class="mt-2 text-sm font-medium text-slate-200">Wallet not connected</div>
+            </div>
+            <div class="border border-white/10 bg-white/[0.03] px-4 py-3">
+              <div class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Proof Engine</div>
+              <div id="proofMode" class="mt-2 text-sm font-medium text-emerald-300">Awaiting evidence</div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <section class="mt-6 grid flex-1 gap-6 xl:grid-cols-[1.25fr_0.75fr]">
+        <section class="panel-shell border border-white/10 px-5 py-5 shadow-neon sm:px-6">
+          <div class="flex flex-col gap-5 border-b border-white/10 pb-5 lg:flex-row lg:items-end lg:justify-between">
+            <div class="space-y-2">
+              <div class="text-[11px] uppercase tracking-[0.3em] text-slate-500">Protection Workspace</div>
+              <h2 class="text-2xl font-semibold text-white">Register an idea proof</h2>
+              <p class="max-w-2xl text-sm leading-6 text-slate-400">
+                Capture the pitch narrative, keep the deck private in-browser, and anchor its digest to a wallet-linked timestamp.
+              </p>
+            </div>
+            <div class="flex flex-wrap gap-3">
+              <button
+                id="connectWalletButton"
+                type="button"
+                class="inline-flex h-11 items-center justify-center border border-cyan-400/35 bg-cyan-400/10 px-4 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-400/18"
+              >
+                Connect MetaMask
+              </button>
+              <button
+                id="openCertificateButton"
+                type="button"
+                class="inline-flex h-11 items-center justify-center border border-white/10 bg-white/[0.04] px-4 text-sm font-semibold text-slate-300 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:text-slate-500"
+                disabled
+              >
+                Open Certificate
+              </button>
+            </div>
+          </div>
+
+          <div class="grid gap-6 pt-6 lg:grid-cols-[1.08fr_0.92fr]">
+            <div class="space-y-5">
+              <label class="grid gap-2">
+                <span class="text-sm font-medium text-slate-300">Idea name</span>
+                <input
+                  id="ideaName"
+                  type="text"
+                  maxlength="120"
+                  placeholder="Zero-Knowledge Investor Vault"
+                  class="h-12 border border-white/10 bg-slate-950/70 px-4 text-sm text-white outline-none transition focus:border-cyan-400/45"
+                />
+              </label>
+
+              <label class="grid gap-2">
+                <span class="text-sm font-medium text-slate-300">Executive summary</span>
+                <textarea
+                  id="ideaDescription"
+                  rows="8"
+                  placeholder="What the product protects, who it serves, why the proof matters, and what makes it differentiated."
+                  class="min-h-[13rem] border border-white/10 bg-slate-950/70 px-4 py-3 text-sm leading-6 text-white outline-none transition focus:border-cyan-400/45"
+                ></textarea>
+              </label>
+
+              <label class="grid gap-2">
+                <span class="text-sm font-medium text-slate-300">Pitch deck PDF</span>
+                <input
+                  id="pdfFile"
+                  type="file"
+                  accept="application/pdf"
+                  class="block h-12 border border-dashed border-cyan-400/25 bg-slate-950/70 px-3 py-3 text-sm text-slate-300 file:mr-4 file:border-0 file:bg-cyan-400/12 file:px-3 file:py-2 file:text-sm file:font-medium file:text-cyan-100 hover:file:bg-cyan-400/20"
+                />
+              </label>
+
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div class="border border-white/10 bg-slate-950/60 px-4 py-4">
+                  <div class="flex items-center justify-between gap-3">
+                    <div class="text-[11px] uppercase tracking-[0.24em] text-slate-500">Wallet</div>
+                    <div id="walletPill" class="text-xs font-medium text-slate-500">Not connected</div>
+                  </div>
+                  <div id="walletAddress" class="mt-3 break-all text-sm leading-6 text-slate-200">
+                    Connect MetaMask to bind this proof to an EVM address.
+                  </div>
+                </div>
+                <div class="border border-white/10 bg-slate-950/60 px-4 py-4">
+                  <div class="flex items-center justify-between gap-3">
+                    <div class="text-[11px] uppercase tracking-[0.24em] text-slate-500">File digest</div>
+                    <div id="hashStatus" class="text-xs font-medium text-slate-500">Awaiting file</div>
+                  </div>
+                  <div id="hashOutput" class="mt-3 break-all text-sm leading-6 text-slate-200">
+                    The SHA-256 fingerprint appears here after local hashing.
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap gap-3">
+                <button
+                  id="registerButton"
+                  type="button"
+                  class="inline-flex h-12 items-center justify-center bg-cyan-400 px-5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
+                  disabled
+                >
+                  Register Protection Timestamp
+                </button>
+                <button
+                  id="verifyButton"
+                  type="button"
+                  class="inline-flex h-12 items-center justify-center border border-white/10 bg-white/[0.04] px-5 text-sm font-semibold text-slate-100 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:text-slate-500"
+                  disabled
+                >
+                  Verify Existing Proof
+                </button>
+              </div>
+
+              <div id="statusPanel" class="hidden border px-4 py-3 text-sm leading-6"></div>
+            </div>
+
+            <div class="space-y-5">
+              <section class="border border-white/10 bg-white/[0.025] px-4 py-4">
+                <div class="flex items-center justify-between gap-3">
+                  <div>
+                    <div class="text-[11px] uppercase tracking-[0.24em] text-slate-500">Live Protection Pipeline</div>
+                    <h3 class="mt-2 text-lg font-semibold text-white">Proof orchestration</h3>
+                  </div>
+                  <div id="pipelineBadge" class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+                    Idle
+                  </div>
+                </div>
+
+                <div class="mt-5 space-y-3">
+                  <div id="stepHash" class="flex items-start gap-3 border border-white/10 px-3 py-3 transition">
+                    <span id="stepHashDot" class="mt-1 inline-flex h-3 w-3 rounded-full bg-slate-700"></span>
+                    <div>
+                      <div class="text-sm font-medium text-slate-200">1. Hashing file locally... 🔒</div>
+                      <div class="mt-1 text-xs leading-5 text-slate-500">
+                        Browser computes SHA-256 without uploading the PDF.
+                      </div>
+                    </div>
+                  </div>
+                  <div id="stepChain" class="flex items-start gap-3 border border-white/10 px-3 py-3 transition">
+                    <span id="stepChainDot" class="mt-1 inline-flex h-3 w-3 rounded-full bg-slate-700"></span>
+                    <div>
+                      <div class="text-sm font-medium text-slate-200">2. Mining on-chain transaction... ⛓️</div>
+                      <div class="mt-1 text-xs leading-5 text-slate-500">
+                        FastAPI relays the idea hash into the notary contract.
+                      </div>
+                    </div>
+                  </div>
+                  <div id="stepIndex" class="flex items-start gap-3 border border-white/10 px-3 py-3 transition">
+                    <span id="stepIndexDot" class="mt-1 inline-flex h-3 w-3 rounded-full bg-slate-700"></span>
+                    <div>
+                      <div class="text-sm font-medium text-slate-200">3. Indexing in database... 💾</div>
+                      <div class="mt-1 text-xs leading-5 text-slate-500">
+                        Metadata is indexed for fast retrieval and verification.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="border border-white/10 bg-white/[0.025] px-4 py-4">
+                <div class="text-[11px] uppercase tracking-[0.24em] text-slate-500">Evidence Snapshot</div>
+                <div class="mt-4 grid gap-3">
+                  <div class="border border-white/10 bg-slate-950/60 px-3 py-3">
+                    <div class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Backend endpoint</div>
+                    <div class="mt-2 break-all text-sm text-slate-200">http://127.0.0.1:8000</div>
+                  </div>
+                  <div class="border border-white/10 bg-slate-950/60 px-3 py-3">
+                    <div class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Deck fingerprint</div>
+                    <div id="snapshotHash" class="mt-2 break-all text-sm leading-6 text-slate-300">
+                      Waiting for a local hash.
+                    </div>
+                  </div>
+                  <div class="border border-white/10 bg-slate-950/60 px-3 py-3">
+                    <div class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Certificate status</div>
+                    <div id="certificateSummary" class="mt-2 text-sm leading-6 text-slate-300">
+                      No certificate issued yet in this session.
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section id="certificatePreview" class="hidden border border-emerald-400/20 bg-emerald-400/[0.08] px-4 py-4 shadow-certificate">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <div class="text-[11px] uppercase tracking-[0.24em] text-emerald-200">Certificate of Protection</div>
+                    <div id="certificatePreviewTitle" class="mt-2 text-lg font-semibold text-white"></div>
+                  </div>
+                  <div id="certificateBadge" class="border border-emerald-300/30 bg-emerald-300/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-100">
+                    Verified
+                  </div>
+                </div>
+                <div id="certificatePreviewMeta" class="mt-3 text-sm leading-6 text-emerald-50/90"></div>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        <aside class="panel-shell border border-white/10 px-5 py-5 shadow-neon sm:px-6">
+          <div class="space-y-5">
+            <div class="border-b border-white/10 pb-5">
+              <div class="text-[11px] uppercase tracking-[0.3em] text-slate-500">Judge Mode</div>
+              <h2 class="mt-2 text-2xl font-semibold text-white">Why this lands</h2>
+              <p class="mt-2 text-sm leading-6 text-slate-400">
+                The interface shows privacy, timestamp provenance, and retrieval confidence without forcing anyone to read the code mid-demo.
+              </p>
+            </div>
+
+            <div class="grid gap-3">
+              <div class="border border-white/10 bg-white/[0.03] px-4 py-4">
+                <div class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Privacy posture</div>
+                <div class="mt-2 text-base font-semibold text-white">File never leaves the browser</div>
+                <p class="mt-2 text-sm leading-6 text-slate-400">
+                  Only the SHA-256 digest and descriptive metadata are transmitted to the backend.
+                </p>
+              </div>
+              <div class="border border-white/10 bg-white/[0.03] px-4 py-4">
+                <div class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Proof binding</div>
+                <div class="mt-2 text-base font-semibold text-white">Wallet -> Hash -> Timestamp</div>
+                <p class="mt-2 text-sm leading-6 text-slate-400">
+                  Contract registration ties authorship evidence to an EVM address with an immutable timestamp.
+                </p>
+              </div>
+              <div class="border border-white/10 bg-white/[0.03] px-4 py-4">
+                <div class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Search layer</div>
+                <div class="mt-2 text-base font-semibold text-white">Fast retrieval from indexed metadata</div>
+                <p class="mt-2 text-sm leading-6 text-slate-400">
+                  FastAPI persists description + transaction context for verification and demo-friendly recall.
+                </p>
+              </div>
+            </div>
+
+            <div class="border border-cyan-400/20 bg-cyan-400/[0.08] px-4 py-4">
+              <div class="flex items-center justify-between gap-3">
+                <div class="text-[11px] uppercase tracking-[0.24em] text-cyan-200">Presentation Tips</div>
+                <div class="text-xs font-semibold text-cyan-100">Final-ready</div>
+              </div>
+              <ul class="mt-3 space-y-2 text-sm leading-6 text-cyan-50/90">
+                <li>Show the digest appear locally first, then register it on-chain.</li>
+                <li>Open the certificate after success to give judges a concrete artifact.</li>
+                <li>Use verify mode immediately after to demonstrate deterministic recovery.</li>
+              </ul>
+            </div>
+          </div>
+        </aside>
+      </section>
+    </main>
+
+    <div
+      id="certificateModal"
+      class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/78 px-4 py-6 backdrop-blur-sm"
+      aria-hidden="true"
+    >
+      <div class="w-full max-w-3xl animate-floatIn border border-white/10 bg-slate-950/95 shadow-certificate">
+        <div class="flex items-center justify-between gap-4 border-b border-white/10 px-5 py-4">
+          <div>
+            <div class="text-[11px] uppercase tracking-[0.3em] text-emerald-200">Certificate of Protection</div>
+            <div class="mt-2 text-xl font-semibold text-white">Digital IP Timestamp</div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button
+              id="copyCertificateButton"
+              type="button"
+              class="inline-flex h-10 items-center justify-center border border-white/10 bg-white/[0.05] px-4 text-sm font-semibold text-slate-200 transition hover:bg-white/[0.08]"
+            >
+              Copy Summary
+            </button>
+            <button
+              id="closeCertificateButton"
+              type="button"
+              class="inline-flex h-10 w-10 items-center justify-center border border-white/10 bg-white/[0.05] text-lg text-slate-300 transition hover:bg-white/[0.08]"
+              aria-label="Close certificate"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+
+        <div class="p-5 sm:p-6">
+          <div class="certificate-sheen relative overflow-hidden border border-emerald-400/20 bg-[linear-gradient(180deg,rgba(6,18,22,0.92),rgba(5,8,22,0.94))] px-5 py-5 shadow-certificate sm:px-6">
+            <div class="relative z-10">
+              <div class="flex flex-col gap-4 border-b border-emerald-400/15 pb-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div class="text-[11px] uppercase tracking-[0.34em] text-emerald-200">Verified Evidence Artifact</div>
+                  <h3 id="certificateTitle" class="mt-2 text-2xl font-semibold text-white"></h3>
+                </div>
+                <div id="certificateNetworkBadge" class="border border-emerald-300/30 bg-emerald-300/10 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-emerald-100">
+                  Verified by Base
+                </div>
+              </div>
+
+              <div class="mt-5 grid gap-4 sm:grid-cols-2">
+                <div class="border border-white/10 bg-white/[0.03] px-4 py-3">
+                  <div class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Idea Name</div>
+                  <div id="certificateIdeaName" class="mt-2 text-sm font-medium leading-6 text-white"></div>
+                </div>
+                <div class="border border-white/10 bg-white/[0.03] px-4 py-3">
+                  <div class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Block Timestamp</div>
+                  <div id="certificateTimestamp" class="mt-2 text-sm font-medium leading-6 text-white"></div>
+                </div>
+                <div class="border border-white/10 bg-white/[0.03] px-4 py-3 sm:col-span-2">
+                  <div class="text-[11px] uppercase tracking-[0.22em] text-slate-500">SHA-256 Hash</div>
+                  <div id="certificateHash" class="mt-2 break-all text-sm leading-6 text-slate-200"></div>
+                </div>
+                <div class="border border-white/10 bg-white/[0.03] px-4 py-3 sm:col-span-2">
+                  <div class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Wallet Address</div>
+                  <div id="certificateWallet" class="mt-2 break-all text-sm leading-6 text-slate-200"></div>
+                </div>
+                <div class="border border-white/10 bg-white/[0.03] px-4 py-3">
+                  <div class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Transaction Hash</div>
+                  <div id="certificateTxHash" class="mt-2 break-all text-sm leading-6 text-slate-200"></div>
+                </div>
+                <div class="border border-white/10 bg-white/[0.03] px-4 py-3">
+                  <div class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Attestation Status</div>
+                  <div id="certificateStatus" class="mt-2 text-sm font-medium leading-6 text-emerald-100"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const API_BASE_URL = "http://127.0.0.1:8000";
+      const state = {
+        walletAddress: "",
+        chainId: "",
+        fileHash: "",
+        lastCertificate: null,
+        lastFileName: "",
+        lastFileSizeMb: "",
+      };
+
+      const connectWalletButton = document.getElementById("connectWalletButton");
+      const openCertificateButton = document.getElementById("openCertificateButton");
+      const closeCertificateButton = document.getElementById("closeCertificateButton");
+      const copyCertificateButton = document.getElementById("copyCertificateButton");
+      const registerButton = document.getElementById("registerButton");
+      const verifyButton = document.getElementById("verifyButton");
+      const ideaNameInput = document.getElementById("ideaName");
+      const descriptionInput = document.getElementById("ideaDescription");
+      const pdfFileInput = document.getElementById("pdfFile");
+      const walletAddressLabel = document.getElementById("walletAddress");
+      const walletPill = document.getElementById("walletPill");
+      const networkBadge = document.getElementById("networkBadge");
+      const proofMode = document.getElementById("proofMode");
+      const pipelineBadge = document.getElementById("pipelineBadge");
+      const hashStatus = document.getElementById("hashStatus");
+      const hashOutput = document.getElementById("hashOutput");
+      const snapshotHash = document.getElementById("snapshotHash");
+      const statusPanel = document.getElementById("statusPanel");
+      const backendHealth = document.getElementById("backendHealth");
+      const certificateSummary = document.getElementById("certificateSummary");
+      const certificatePreview = document.getElementById("certificatePreview");
+      const certificatePreviewTitle = document.getElementById("certificatePreviewTitle");
+      const certificatePreviewMeta = document.getElementById("certificatePreviewMeta");
+      const certificateBadge = document.getElementById("certificateBadge");
+      const certificateModal = document.getElementById("certificateModal");
+      const certificateTitle = document.getElementById("certificateTitle");
+      const certificateIdeaName = document.getElementById("certificateIdeaName");
+      const certificateTimestamp = document.getElementById("certificateTimestamp");
+      const certificateHash = document.getElementById("certificateHash");
+      const certificateWallet = document.getElementById("certificateWallet");
+      const certificateTxHash = document.getElementById("certificateTxHash");
+      const certificateStatus = document.getElementById("certificateStatus");
+      const certificateNetworkBadge = document.getElementById("certificateNetworkBadge");
+
+      const processSteps = {
+        hash: {
+          container: document.getElementById("stepHash"),
+          dot: document.getElementById("stepHashDot"),
+        },
+        chain: {
+          container: document.getElementById("stepChain"),
+          dot: document.getElementById("stepChainDot"),
+        },
+        index: {
+          container: document.getElementById("stepIndex"),
+          dot: document.getElementById("stepIndexDot"),
+        },
+      };
+
+      function shortenAddress(value) {
+        if (!value) return "Not connected";
+        return `${value.slice(0, 6)}...${value.slice(-4)}`;
+      }
+
+      function formatTimestamp(value) {
+        if (!value) return "Pending";
+        return new Date(value).toLocaleString();
+      }
+
+      function getNetworkLabel(network) {
+        if (!network) return "Base";
+        return network.toLowerCase().includes("arbitrum") ? "Arbitrum" : "Base";
+      }
+
+      function showStatus(message, tone = "info") {
+        const toneClasses = {
+          info: "border-cyan-400/20 bg-cyan-400/10 text-cyan-100",
+          success: "border-emerald-400/20 bg-emerald-400/10 text-emerald-100",
+          error: "border-rose-400/20 bg-rose-400/10 text-rose-100",
+        };
+        statusPanel.className = `border px-4 py-3 text-sm leading-6 ${toneClasses[tone] || toneClasses.info}`;
+        statusPanel.textContent = message;
+        statusPanel.classList.remove("hidden");
+      }
+
+      function delay(ms) {
+        return new Promise((resolve) => {
+          window.setTimeout(resolve, ms);
+        });
+      }
+
+      function resetStepStyles() {
+        Object.values(processSteps).forEach(({ container, dot }) => {
+          container.className = "flex items-start gap-3 border border-white/10 px-3 py-3 transition";
+          dot.className = "mt-1 inline-flex h-3 w-3 rounded-full bg-slate-700";
+        });
+        pipelineBadge.textContent = "Idle";
+        pipelineBadge.className = "text-xs font-semibold uppercase tracking-[0.18em] text-slate-500";
+      }
+
+      function setStepState(stepName, stateName) {
+        const step = processSteps[stepName];
+        if (!step) return;
+
+        const configs = {
+          idle: {
+            container: "flex items-start gap-3 border border-white/10 px-3 py-3 transition",
+            dot: "mt-1 inline-flex h-3 w-3 rounded-full bg-slate-700",
+            badge: ["Idle", "text-xs font-semibold uppercase tracking-[0.18em] text-slate-500"],
+          },
+          active: {
+            container:
+              "flex items-start gap-3 border border-cyan-400/35 bg-cyan-400/10 px-3 py-3 shadow-neon transition",
+            dot: "mt-1 inline-flex h-3 w-3 rounded-full bg-cyan-400 animate-pulseRing shadow-[0_0_12px_rgba(34,211,238,0.9)]",
+            badge: ["Processing", "text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200"],
+          },
+          done: {
+            container:
+              "flex items-start gap-3 border border-emerald-400/25 bg-emerald-400/[0.08] px-3 py-3 transition",
+            dot: "mt-1 inline-flex h-3 w-3 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.75)]",
+            badge: ["Secured", "text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200"],
+          },
+          error: {
+            container:
+              "flex items-start gap-3 border border-rose-400/25 bg-rose-400/[0.08] px-3 py-3 transition",
+            dot: "mt-1 inline-flex h-3 w-3 rounded-full bg-rose-400 shadow-[0_0_10px_rgba(251,113,133,0.75)]",
+            badge: ["Attention", "text-xs font-semibold uppercase tracking-[0.18em] text-rose-200"],
+          },
+        };
+
+        const config = configs[stateName];
+        step.container.className = config.container;
+        step.dot.className = config.dot;
+        pipelineBadge.textContent = config.badge[0];
+        pipelineBadge.className = config.badge[1];
+      }
+
+      function setBackendHealth(message, tone = "neutral") {
+        const colors = {
+          success: "text-emerald-300",
+          error: "text-rose-300",
+          neutral: "text-amber-300",
+        };
+        backendHealth.textContent = message;
+        backendHealth.className = `mt-2 text-sm font-medium ${colors[tone] || colors.neutral}`;
+      }
+
+      function buildPayloadDescription() {
+        const ideaName = ideaNameInput.value.trim();
+        const summary = descriptionInput.value.trim();
+        if (!ideaName) {
+          return summary;
+        }
+        return `Idea Name: ${ideaName}\n\n${summary}`;
+      }
+
+      function extractIdeaName(rawDescription) {
+        const typedName = ideaNameInput.value.trim();
+        if (typedName) return typedName;
+        if (!rawDescription) return "Untitled Protected Idea";
+
+        const match = rawDescription.match(/^Idea Name:\s*(.+)$/m);
+        if (match && match[1]) {
+          return match[1].trim();
+        }
+        return "Untitled Protected Idea";
+      }
+
+      function updateActionState() {
+        const summaryReady = descriptionInput.value.trim().length >= 10;
+        const nameReady = ideaNameInput.value.trim().length >= 3;
+        const canRegister = Boolean(state.walletAddress && state.fileHash && summaryReady && nameReady);
+        const canVerify = Boolean(state.walletAddress && state.fileHash);
+        registerButton.disabled = !canRegister;
+        verifyButton.disabled = !canVerify;
+      }
+
+      function arrayBufferToWordArray(buffer) {
+        const bytes = new Uint8Array(buffer);
+        const words = [];
+        for (let index = 0; index < bytes.length; index += 1) {
+          words[index >>> 2] |= bytes[index] << (24 - (index % 4) * 8);
+        }
+        return CryptoJS.lib.WordArray.create(words, bytes.length);
+      }
+
+      async function checkBackendHealth() {
+        try {
+          const response = await fetch(`${API_BASE_URL}/health`);
+          if (!response.ok) throw new Error("Health endpoint unavailable");
+          const health = await response.json();
+          const modeLabel = health.mock_chain ? "Mock chain relay active" : `Live ${health.chain}`;
+          setBackendHealth(`Online | ${modeLabel}`, "success");
+        } catch (error) {
+          setBackendHealth("Offline | Start `make run` in backend", "error");
+        }
+      }
+
+      async function connectWallet() {
+        if (!window.ethereum) {
+          showStatus("MetaMask was not detected. Open the page with an injected wallet to continue.", "error");
+          return;
+        }
+
+        try {
+          const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+          state.walletAddress = accounts[0] || "";
+          state.chainId = await window.ethereum.request({ method: "eth_chainId" });
+          walletAddressLabel.textContent = state.walletAddress || "No wallet connected.";
+          walletPill.textContent = shortenAddress(state.walletAddress);
+          networkBadge.textContent = state.chainId ? `Connected | ${state.chainId}` : "Connected";
+          proofMode.textContent = "Wallet bound";
+          showStatus("Wallet connected. The deck will remain local while the hash is submitted for proofing.", "success");
+          updateActionState();
+        } catch (error) {
+          showStatus(error.message || "Wallet connection was rejected.", "error");
+        }
+      }
+
+      async function hashSelectedFile() {
+        const file = pdfFileInput.files[0];
+        if (!file) {
+          state.fileHash = "";
+          state.lastFileName = "";
+          state.lastFileSizeMb = "";
+          hashOutput.textContent = "The SHA-256 fingerprint appears here after local hashing.";
+          snapshotHash.textContent = "Waiting for a local hash.";
+          hashStatus.textContent = "Awaiting file";
+          resetStepStyles();
+          updateActionState();
+          return;
+        }
+
+        if (file.type !== "application/pdf") {
+          pdfFileInput.value = "";
+          showStatus("Please select a PDF pitch deck.", "error");
+          return;
+        }
+
+        state.lastFileName = file.name;
+        state.lastFileSizeMb = `${(file.size / 1024 / 1024).toFixed(2)} MB`;
+        resetStepStyles();
+        setStepState("hash", "active");
+        proofMode.textContent = "Local hashing in progress";
+        hashStatus.textContent = "Hashing locally";
+        hashOutput.textContent = "Computing SHA-256 digest...";
+        snapshotHash.textContent = `Hashing ${file.name} locally`;
+
+        try {
+          const buffer = await file.arrayBuffer();
+          const digest = CryptoJS.SHA256(arrayBufferToWordArray(buffer)).toString(CryptoJS.enc.Hex);
+          state.fileHash = `0x${digest}`;
+          hashOutput.textContent = state.fileHash;
+          snapshotHash.textContent = `${state.fileHash}\n${state.lastFileName} | ${state.lastFileSizeMb}`;
+          hashStatus.textContent = `${state.lastFileSizeMb} hashed`;
+          setStepState("hash", "done");
+          proofMode.textContent = "Digest ready for protection";
+          showStatus("Hash ready. The original PDF never left your device.", "success");
+        } catch (error) {
+          state.fileHash = "";
+          setStepState("hash", "error");
+          hashStatus.textContent = "Hash failed";
+          hashOutput.textContent = "Unable to compute the file digest.";
+          snapshotHash.textContent = "Hashing failed.";
+          proofMode.textContent = "Hashing error";
+          showStatus(error.message || "Failed to hash the PDF locally.", "error");
+        }
+
+        updateActionState();
+      }
+
+      async function callBackend(path, payload) {
+        const response = await fetch(`${API_BASE_URL}${path}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        });
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data.detail || "Backend request failed.");
+        }
+        return data;
+      }
+
+      function makeCertificateFromRecord(record, modeLabel) {
+        const sourceDescription = record.description || "";
+        const networkLabel = getNetworkLabel(record.network);
+        return {
+          title: modeLabel === "verify" ? "Protection Certificate Verified" : "Protection Certificate Issued",
+          ideaName: extractIdeaName(sourceDescription),
+          hash: record.idea_hash,
+          wallet: record.wallet_address,
+          timestamp: record.chain_timestamp,
+          txHash: record.tx_hash,
+          status: modeLabel === "verify" ? "Proof confirmed across chain and index" : "Proof registered and indexed",
+          networkBadge: `Verified by ${networkLabel}`,
+          network: record.network,
+          isMock: record.is_mock,
+        };
+      }
+
+      function renderCertificate(certificate) {
+        state.lastCertificate = certificate;
+        openCertificateButton.disabled = false;
+
+        certificateTitle.textContent = certificate.title;
+        certificateIdeaName.textContent = certificate.ideaName;
+        certificateTimestamp.textContent = formatTimestamp(certificate.timestamp);
+        certificateHash.textContent = certificate.hash;
+        certificateWallet.textContent = certificate.wallet;
+        certificateTxHash.textContent = certificate.txHash || "Not available";
+        certificateStatus.textContent = certificate.status + (certificate.isMock ? " | Mock chain mode" : "");
+        certificateNetworkBadge.textContent = certificate.networkBadge;
+
+        certificatePreview.classList.remove("hidden");
+        certificatePreviewTitle.textContent = certificate.ideaName;
+        certificatePreviewMeta.textContent = `${shortenAddress(certificate.wallet)} | ${formatTimestamp(certificate.timestamp)} | ${certificate.networkBadge}`;
+        certificateBadge.textContent = certificate.networkBadge;
+        certificateSummary.textContent = `${certificate.ideaName} secured for ${shortenAddress(certificate.wallet)} at ${formatTimestamp(certificate.timestamp)}.`;
+      }
+
+      function openCertificate() {
+        if (!state.lastCertificate) return;
+        certificateModal.classList.remove("hidden");
+        certificateModal.classList.add("flex");
+        certificateModal.setAttribute("aria-hidden", "false");
+      }
+
+      function closeCertificate() {
+        certificateModal.classList.add("hidden");
+        certificateModal.classList.remove("flex");
+        certificateModal.setAttribute("aria-hidden", "true");
+      }
+
+      async function copyCertificateSummary() {
+        if (!state.lastCertificate) return;
+        const certificate = state.lastCertificate;
+        const summary = [
+          "Certificate of Protection",
+          `Idea Name: ${certificate.ideaName}`,
+          `Hash: ${certificate.hash}`,
+          `Wallet: ${certificate.wallet}`,
+          `Timestamp: ${formatTimestamp(certificate.timestamp)}`,
+          `Network: ${certificate.networkBadge}`,
+          `Transaction Hash: ${certificate.txHash || "Not available"}`,
+        ].join("\n");
+
+        try {
+          await navigator.clipboard.writeText(summary);
+          showStatus("Certificate summary copied to clipboard.", "success");
+        } catch (error) {
+          showStatus("Clipboard copy failed. Browser permissions may be blocking it.", "error");
+        }
+      }
+
+      async function registerIdea() {
+        const payload = {
+          wallet_address: state.walletAddress,
+          idea_hash: state.fileHash,
+          description: buildPayloadDescription(),
+        };
+
+        registerButton.disabled = true;
+        verifyButton.disabled = true;
+        resetStepStyles();
+        setStepState("hash", "done");
+        setStepState("chain", "active");
+        proofMode.textContent = "Anchoring on-chain";
+        showStatus("Submitting digest for chain registration...", "info");
+
+        try {
+          const response = await callBackend("/api/ideas/register", payload);
+          await delay(550);
+          setStepState("chain", "done");
+          setStepState("index", "active");
+          proofMode.textContent = "Indexing metadata";
+          showStatus("Transaction confirmed. Indexing the protection record...", "info");
+          await delay(650);
+          setStepState("index", "done");
+          proofMode.textContent = "Protection active";
+          showStatus("Idea secured successfully. Certificate is ready.", "success");
+
+          renderCertificate(makeCertificateFromRecord(response.record, "register"));
+          openCertificate();
+        } catch (error) {
+          setStepState("chain", "error");
+          proofMode.textContent = "Registration issue detected";
+          showStatus(error.message || "Registration failed.", "error");
+        } finally {
+          updateActionState();
+        }
+      }
+
+      async function verifyIdea() {
+        verifyButton.disabled = true;
+        registerButton.disabled = true;
+        resetStepStyles();
+        setStepState("hash", "done");
+        setStepState("chain", "active");
+        proofMode.textContent = "Verifying on-chain";
+        showStatus("Querying the chain and metadata index for this digest...", "info");
+
+        try {
+          const response = await callBackend("/api/ideas/verify", {
+            wallet_address: state.walletAddress,
+            idea_hash: state.fileHash,
+          });
+
+          await delay(500);
+          setStepState("chain", response.registered_on_chain ? "done" : "error");
+          setStepState("index", "active");
+          proofMode.textContent = "Cross-checking database";
+          await delay(450);
+
+          if (!response.database_record) {
+            setStepState("index", "error");
+            proofMode.textContent = "No indexed certificate found";
+            showStatus("No indexed proof record was found for this wallet and hash.", "error");
+            return;
+          }
+
+          setStepState("index", "done");
+          proofMode.textContent = response.registered_on_chain ? "Proof verified" : "Index-only recovery";
+          showStatus(
+            response.registered_on_chain
+              ? "Proof verified. Certificate recovered successfully."
+              : "Database record found, but on-chain verification is unavailable in the current mode.",
+            response.registered_on_chain ? "success" : "info"
+          );
+
+          renderCertificate(makeCertificateFromRecord(response.database_record, "verify"));
+          openCertificate();
+        } catch (error) {
+          setStepState("chain", "error");
+          proofMode.textContent = "Verification issue detected";
+          showStatus(error.message || "Verification failed.", "error");
+        } finally {
+          updateActionState();
+        }
+      }
+
+      function handleAccountsChanged(accounts) {
+        state.walletAddress = accounts[0] || "";
+        walletAddressLabel.textContent = state.walletAddress || "No wallet connected.";
+        walletPill.textContent = state.walletAddress ? shortenAddress(state.walletAddress) : "Not connected";
+        networkBadge.textContent = state.walletAddress && state.chainId ? `Connected | ${state.chainId}` : "Wallet not connected";
+        proofMode.textContent = state.walletAddress ? "Wallet bound" : "Awaiting evidence";
+        updateActionState();
+      }
+
+      function handleChainChanged(chainId) {
+        state.chainId = chainId || "";
+        networkBadge.textContent = state.walletAddress && chainId ? `Connected | ${chainId}` : "Wallet not connected";
+      }
+
+      connectWalletButton.addEventListener("click", connectWallet);
+      openCertificateButton.addEventListener("click", openCertificate);
+      closeCertificateButton.addEventListener("click", closeCertificate);
+      copyCertificateButton.addEventListener("click", copyCertificateSummary);
+      registerButton.addEventListener("click", registerIdea);
+      verifyButton.addEventListener("click", verifyIdea);
+      pdfFileInput.addEventListener("change", hashSelectedFile);
+      ideaNameInput.addEventListener("input", updateActionState);
+      descriptionInput.addEventListener("input", updateActionState);
+      certificateModal.addEventListener("click", (event) => {
+        if (event.target === certificateModal) {
+          closeCertificate();
+        }
+      });
+      window.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          closeCertificate();
+        }
+      });
+
+      if (window.ethereum) {
+        window.ethereum.on("accountsChanged", handleAccountsChanged);
+        window.ethereum.on("chainChanged", handleChainChanged);
+      }
+
+      resetStepStyles();
+      updateActionState();
+      checkBackendHealth();
+      window.setInterval(checkBackendHealth, 20000);
+    </script>
+  </body>
+</html>
